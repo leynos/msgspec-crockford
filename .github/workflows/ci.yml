@@ -65,9 +65,10 @@ jobs:
           cranelift: true
 
       - name: Install cargo-audit
-        env:
-          RUSTFLAGS: ""
-        run: cargo install --locked cargo-audit
+        uses: leynos/shared-actions/.github/actions/install-tool@46fdc6895e463f3b4eb6f015cdb983ba4b4e705f
+        with:
+          tool: cargo-audit
+          version: 0.22.2
 
       - name: Install CLI tools
         run: |
