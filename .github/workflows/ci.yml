@@ -37,7 +37,7 @@ jobs:
         run: make spelling
 
       - name: Set up Rust
-        uses: leynos/shared-actions/.github/actions/setup-rust@6cec89bac47a21cf756d68d638a9a510998e57f8
+        uses: leynos/shared-actions/.github/actions/setup-rust@0724d40faefa28df83bb1228408b744d910ffe0a
         with:
           expect-cache: any
           toolchain: stable
@@ -65,7 +65,7 @@ jobs:
           cranelift: true
 
       - name: Install cargo-audit
-        uses: leynos/shared-actions/.github/actions/install-tool@46fdc6895e463f3b4eb6f015cdb983ba4b4e705f
+        uses: leynos/shared-actions/.github/actions/install-tool@0724d40faefa28df83bb1228408b744d910ffe0a
         with:
           tool: cargo-audit
           version: 0.22.2
@@ -83,7 +83,7 @@ jobs:
       - name: Install mdtablefix
         # `make check-fmt` runs `mdtablefix --check --git`; 0.6.0 is the
         # first release with `--check` and `--git`.
-        uses: leynos/shared-actions/.github/actions/install-mdtablefix@0606ca899ce2995a0c4bc78e660e80832e6e8855
+        uses: leynos/shared-actions/.github/actions/install-mdtablefix@0724d40faefa28df83bb1228408b744d910ffe0a
         with:
           version: "0.6.1"
 
@@ -101,7 +101,7 @@ jobs:
           globs: '**/*.md'
 
       - name: Install the YAML lint tools
-        uses: leynos/shared-actions/.github/actions/install-yaml-lint@a108423efa7fb83565089449f2647d34286a48a4
+        uses: leynos/shared-actions/.github/actions/install-yaml-lint@0724d40faefa28df83bb1228408b744d910ffe0a
       - name: Run ruff
         run: make lint
 
@@ -122,7 +122,7 @@ jobs:
         # venv with a bare `uv venv`, which takes whatever uv finds first.
         env:
           UV_PYTHON: '3.13'
-        uses: leynos/shared-actions/.github/actions/generate-coverage@5a99aed78ce68dcebd3052b75c31e6f173162b1e
+        uses: leynos/shared-actions/.github/actions/generate-coverage@0eabb6bc07148981de5da395e30cd78d83f5c7c2
         with:
           output-path: coverage.xml
           format: cobertura
