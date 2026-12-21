@@ -2,6 +2,12 @@
 
 This guide records the repository's build and CI arrangements for contributors.
 
+## Check the dependency lock
+
+Run `uv lock --check` before `make build`. Pull-request CI checks the committed
+lock before a sync can update it. After an intentional dependency change, run
+`uv lock` and review the resulting `uv.lock` diff alongside the manifest.
+
 ## Cognitive complexity
 
 Cognitive complexity is gated by Whitaker, not by Clippy. Clippy's
