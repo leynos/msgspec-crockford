@@ -4,3 +4,4 @@ language:
   rust:
     surfaces:
       - path: pycrockford_rs/Cargo.toml
+enrolled: true
