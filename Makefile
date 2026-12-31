@@ -2,7 +2,7 @@
 # commit, so a fix is a pin bump. `.github/cv005.toml` holds this repository's
 # only parameters.
 CV005_CONTRACTS_REF ?= 5a99aed78ce68dcebd3052b75c31e6f173162b1e
-CV005_CONTRACTS = $(UV_ENV) $(UV) tool run --python 3.13 --from 'git+https://github.com/leynos/shared-actions@$(CV005_CONTRACTS_REF)\#subdirectory=packages/cv005-contracts' cv005-contracts
+CV005_CONTRACTS = $(UV_GATE) tool --python 3.13 --from 'git+https://github.com/leynos/shared-actions@$(CV005_CONTRACTS_REF)\#subdirectory=packages/cv005-contracts' -- cv005-contracts
 MDLINT ?= markdownlint-cli2
 # `make fmt` and `make check-fmt` call mdtablefix directly. `--git` selects the
 # Markdown files Git tracks and `--include-untracked` adds the untracked files
@@ -14,31 +14,40 @@ MDTABLEFIX_SELECT = --git --include-untracked
 MDTABLEFIX_RULES = --wrap --renumber --breaks --ellipsis --fences
 NIXIE ?= nixie
 TYPOS_CONFIG_BUILDER_VERSION ?= v0.1.4
-TYPOS_CONFIG_BUILDER = $(UV_ENV) $(UV) tool run --python 3.14 --from \
+TYPOS_CONFIG_BUILDER = $(UV) tool run --python 3.14 --from \
 	"git+https://github.com/leynos/typos-config-builder.git@$(TYPOS_CONFIG_BUILDER_VERSION)" \
 	typos-config-builder
 export PATH := $(HOME)/.local/bin:$(HOME)/.bun/bin:$(PATH)
+# Every uv call goes through the vendored helper, which cleans the environment,
+# uses the global uv cache, runs offline first and goes online at most once. See
+# https://github.com/leynos/shared-actions/tree/main/uv_gate for the contract.
+# The one exception is typos-config-builder at a release tag, which the spelling
+# baseline requires to be called directly.
+UV_GATE ?= python3 scripts/uv_gate.py
 UV ?= $(shell command -v uv 2>/dev/null || printf '%s/.local/bin/uv' "$$HOME")
+# The helper finds uv on PATH, so a caller's UV=/path/to/uv is honoured by putting
+# that uv's directory first on PATH for every recipe.
+export PATH := $(if $(findstring /,$(UV)),$(patsubst %/,%,$(dir $(UV))):)$(PATH)
 USER_CARGO := $(HOME)/.cargo/bin/cargo
 USER_WHITAKER := $(HOME)/.local/bin/whitaker
 USER_BIN_PATH := $(HOME)/.cargo/bin:$(HOME)/.local/bin:$(HOME)/.bun/bin
 TOOLS = $(MDLINT)
 VENV_TOOLS = pytest
-UV_ENV = PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1 UV_CACHE_DIR=.uv-cache UV_TOOL_DIR=.uv-tools
+export PYO3_USE_ABI3_FORWARD_COMPATIBILITY := 1
 PYTEST_XDIST_WORKERS ?= auto
 PYTHON_TARGETS ?= msgspec_crockford
 # Docstring presence over every Python directory the repository owns. Add a new
 # Python directory here; interrogate skips some path prefixes by default, so check
 # a new file against the verbose report.
-INTERROGATE_TARGETS ?= $(PYTHON_TARGETS) docs/source pycrockford_rs
+INTERROGATE_TARGETS ?= $(PYTHON_TARGETS) docs/source pycrockford_rs scripts
 # Level 2 prints a MISSED row per undocumented definition, which the
 # `interrogate` target fails on: the rounded percentage alone can pass a lone gap.
 INTERROGATE_FLAGS ?= -vv --fail-under 100
-INTERROGATE ?= uv run interrogate
+INTERROGATE ?= $(UV_GATE) run -- interrogate
 PYLINT_PYTHON ?= pypy@3.12
 PYLINT_VERSION ?= 4.0.9
 PYLINT_TARGETS ?= $(PYTHON_TARGETS)
-PYLINT = $(UV_ENV) $(UV) tool run --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' pylint
+PYLINT = $(UV_GATE) tool --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' -- pylint
 
 CARGO ?= $(or $(shell command -v cargo 2>/dev/null),$(wildcard $(USER_CARGO)),cargo)
 CARGO_AVAILABLE := $(shell command -v $(CARGO) 2>/dev/null)
@@ -56,8 +65,11 @@ WHITAKER_CARGO_FLAGS ?= --all-targets --all-features
 WHITAKER ?= $(or $(shell command -v whitaker 2>/dev/null),$(wildcard $(USER_WHITAKER)),whitaker)
 
 
-.PHONY: help all audit clean build build-release lint lint-python interrogate fmt check-fmt \
+.PHONY: prepare help all audit clean build build-release lint lint-python interrogate fmt check-fmt \
         markdownlint spelling nixie test typecheck $(TOOLS) $(VENV_TOOLS) lint-rust rust-audit whitaker
+
+prepare: ## Install the locked development environment, offline first
+	$(UV_GATE) prepare --group dev
 
 .DEFAULT_GOAL := all
 
@@ -71,16 +83,14 @@ define ensure_uv
 	}
 endef
 
-.venv: pyproject.toml
+.venv: pyproject.toml prepare
 	$(call ensure_uv)
-	$(UV_ENV) $(UV) venv --clear
 
-build: .venv ## Build virtual-env and install deps
-	$(UV_ENV) $(UV) sync --group dev
+build: .venv prepare ## Build virtual-env and install deps
 
-build-release: ## Build artefacts (sdist & wheel)
+build-release: prepare ## Build artefacts (sdist & wheel)
 	$(call ensure_uv)
-	$(UV_ENV) $(UV) run python -m build --sdist --wheel
+	$(UV_GATE) run -- python -m build --sdist --wheel
 
 clean: ## Remove build artifacts
 	rm -rf build dist *.egg-info \
@@ -97,7 +107,7 @@ define ensure_tool
 endef
 
 define ensure_tool_venv
-	@$(UV_ENV) $(UV) run which $(1) >/dev/null 2>&1 || { \
+	@$(UV_GATE) run -- which $(1) >/dev/null 2>&1 || { \
 	  printf "Error: '%s' is required in the virtualenv, but is not installed\n" "$(1)" >&2; \
 	  exit 1; \
 	}
@@ -131,8 +141,8 @@ whitaker: ## Verify the Whitaker wrapper is available for the Rust lint target
 
 
 fmt: build ## Format sources
-	$(UV_ENV) $(UV) run ruff format $(PYTHON_TARGETS)
-	$(UV_ENV) $(UV) run ruff check --select I --fix $(PYTHON_TARGETS)
+	$(UV_GATE) run -- ruff format $(PYTHON_TARGETS)
+	$(UV_GATE) run -- ruff check --select I --fix $(PYTHON_TARGETS)
 
 	$(call ensure_cargo)
 	$(CARGO) fmt --manifest-path $(RUST_CRATE_DIR)/Cargo.toml --all
@@ -141,7 +151,7 @@ fmt: build ## Format sources
 	$(MDLINT) --fix "**/*.md"
 
 check-fmt: build ## Verify formatting
-	$(UV_ENV) $(UV) run ruff format --check $(PYTHON_TARGETS)
+	$(UV_GATE) run -- ruff format --check $(PYTHON_TARGETS)
 
 	$(call ensure_cargo)
 	$(CARGO) fmt --manifest-path $(RUST_CRATE_DIR)/Cargo.toml --all -- --check
@@ -163,7 +173,7 @@ interrogate: build ## Enforce complete Python docstring coverage
 	  fi
 
 lint-python: build interrogate ## Run Python linters
-	$(UV_ENV) $(UV) run ruff check $(PYTHON_TARGETS)
+	$(UV_GATE) run -- ruff check $(PYTHON_TARGETS)
 	$(PYLINT) $(PYLINT_TARGETS)
 
 
@@ -175,11 +185,11 @@ lint-rust: build whitaker ## Run Rust linters (Clippy and the Whitaker Dylint su
 
 
 typecheck: build ## Run typechecking
-	$(UV_ENV) $(UV) run ty --version
-	$(UV_ENV) $(UV) run ty check $(PYTHON_TARGETS)
+	$(UV_GATE) run -- ty --version
+	$(UV_GATE) run -- ty check $(PYTHON_TARGETS)
 
 audit: build ## Audit dependencies for known vulnerabilities
-	$(UV_ENV) $(UV) run pip-audit
+	$(UV_GATE) run -- pip-audit
 
 	$(MAKE) rust-audit
 
@@ -202,7 +212,7 @@ nixie: ## Validate Mermaid diagrams
 	$(NIXIE) --no-sandbox
 
 test: build $(VENV_TOOLS) ## Run tests
-	$(UV_ENV) $(UV) run pytest -v -n $(PYTEST_XDIST_WORKERS)
+	$(UV_GATE) run -- pytest -v -n $(PYTEST_XDIST_WORKERS)
 
 	@test -n "$(CARGO_AVAILABLE)" || { \
 	  printf "Error: cargo is required for Rust tests, but '%s' was not found on PATH\n" "$(CARGO)" >&2; \
