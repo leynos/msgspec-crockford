@@ -110,3 +110,11 @@ honoured by putting that uv's directory on `PATH`, so the executable must be
 named `uv`. A Git-sourced tool that is not cached yet needs uv 0.11.28 or
 newer; with an older uv, running the tool once with `uvx` warms the cache.
 `uv.lock` changes only through a manual `uv lock`; the gates never change it.
+
+`make build-release` builds the source distribution and wheel with `uv build`,
+which fetches the build backend into its own environment, so it needs no
+`build` package in the lock.
+
+CI installs `mbake` 1.4.6 with `uv tool install` before it validates the
+Makefile. The Makefile exports `PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1` to every
+recipe, so that PyO3 builds against interpreters newer than it knows.

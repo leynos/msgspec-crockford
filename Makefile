@@ -88,9 +88,9 @@ endef
 
 build: .venv prepare ## Build virtual-env and install deps
 
-build-release: prepare ## Build artefacts (sdist & wheel)
+build-release: ## Build artefacts (sdist & wheel)
 	$(call ensure_uv)
-	$(UV_GATE) run -- python -m build --sdist --wheel
+	$(UV) build --sdist --wheel
 
 clean: ## Remove build artifacts
 	rm -rf build dist *.egg-info \
