@@ -84,11 +84,6 @@ def _tracked(*patterns: str) -> list[str]:
     return [name for name in output.split("\0") if name]
 
 
-def _python_directories() -> set[Path]:
-    """Return the directories that hold Python source files Git tracks."""
-    return {Path(name).parent for name in _tracked("*.py")}
-
-
 def test_lint_depends_on_interrogate() -> None:
     """Dropping the prerequisite would remove the gate from `make lint`."""
     assert "lint-python" in _prerequisites("lint"), "lint must run lint-python"
@@ -110,19 +105,19 @@ def test_the_flags_demand_a_full_exact_report() -> None:
     relax the gate or blind the MISSED guard.
     """
     flags = _variable("INTERROGATE_FLAGS").split()
-    expected = ["-vv", "--fail-under", "100"]
+    expected = ["-vv", "--fail-under", "100", "--ext", "pyi"]
     assert flags == expected, (
         f"INTERROGATE_FLAGS must be exactly {expected}, not {flags}"
     )
 
 
-def test_every_python_directory_is_a_target() -> None:
-    """A Python directory outside `INTERROGATE_TARGETS` is not checked."""
+def test_every_python_file_is_under_a_target() -> None:
+    """A Python file or stub outside `INTERROGATE_TARGETS` is not checked."""
     targets = [Path(t) for t in _expanded("INTERROGATE_TARGETS").split()]
     uncovered = [
-        str(directory)
-        for directory in sorted(_python_directories())
-        if not any(directory.is_relative_to(target) for target in targets)
+        name
+        for name in _tracked("*.py", "*.pyi")
+        if not any(Path(name).is_relative_to(target) for target in targets)
     ]
     assert not uncovered, f"add these to INTERROGATE_TARGETS: {uncovered}"
 
@@ -148,7 +143,7 @@ def test_no_tracked_file_hides_behind_a_default_exclusion() -> None:
     targets = [Path(t) for t in _expanded("INTERROGATE_TARGETS").split()]
     hidden = [
         name
-        for name in _tracked("*.py")
+        for name in _tracked("*.py", "*.pyi")
         for target in targets
         if Path(name).is_relative_to(target)
         and Path(name) != target
@@ -273,6 +268,18 @@ def test_a_gap_hidden_by_rounding_still_fails_the_target(tmp_path: Path) -> None
     assert "RESULT: PASSED" in result.stdout, "the rounded percentage must pass"
     assert result.returncode != 0, "the MISSED guard must still fail the target"
     assert "undocumented definitions remain" in result.stderr, result.stderr
+
+
+def test_an_undocumented_stub_definition_fails_the_real_gate(tmp_path: Path) -> None:
+    """One undocumented definition in a type stub fails the real tool."""
+    package = tmp_path / "stubbed"
+    package.mkdir()
+    (package / "mod.pyi").write_text(
+        '"""Generated stub."""\n\ndef bare() -> None: ...\n', encoding="utf-8"
+    )
+    result = _make_interrogate(f"INTERROGATE_TARGETS={_make_value(package)}")
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert "MISSED" in result.stdout, result.stdout
 
 
 def test_the_target_passes_when_the_tool_reports_no_gap(tmp_path: Path) -> None:
