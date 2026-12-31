@@ -21,8 +21,9 @@ export PATH := $(HOME)/.local/bin:$(HOME)/.bun/bin:$(PATH)
 # Every uv call goes through the vendored helper, which cleans the environment,
 # uses the global uv cache, runs offline first and goes online at most once. See
 # https://github.com/leynos/shared-actions/tree/main/uv_gate for the contract.
-# The one exception is typos-config-builder at a release tag, which the spelling
-# baseline requires to be called directly.
+# Called directly: typos-config-builder at a release tag, which the spelling
+# baseline requires.
+# Called directly: `uv build`, which builds in its own environment.
 UV_GATE ?= python3 scripts/uv_gate.py
 UV ?= $(shell command -v uv 2>/dev/null || printf '%s/.local/bin/uv' "$$HOME")
 # The helper finds uv on PATH, so a caller's UV=/path/to/uv is honoured by putting
