@@ -40,10 +40,11 @@ PYTHON_TARGETS ?= msgspec_crockford
 # Docstring presence over every Python directory the repository owns. Add a new
 # Python directory here; interrogate skips some path prefixes by default, so check
 # a new file against the verbose report.
-INTERROGATE_TARGETS ?= $(PYTHON_TARGETS) docs/source pycrockford_rs scripts
+INTERROGATE_TARGETS ?= $(PYTHON_TARGETS) docs/source pycrockford_rs scripts \
+	_pycrockford_rs_bindings.pyi
 # Level 2 prints a MISSED row per undocumented definition, which the
 # `interrogate` target fails on: the rounded percentage alone can pass a lone gap.
-INTERROGATE_FLAGS ?= -vv --fail-under 100
+INTERROGATE_FLAGS ?= -vv --fail-under 100 --ext pyi
 INTERROGATE ?= $(UV_GATE) run -- interrogate
 PYLINT_PYTHON ?= pypy@3.12
 PYLINT_VERSION ?= 4.0.9
