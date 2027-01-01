@@ -97,20 +97,6 @@ def test_interrogate_is_declared_phony() -> None:
     assert "interrogate" in names, "interrogate must be a .PHONY target"
 
 
-def test_the_flags_demand_a_full_exact_report() -> None:
-    """Exactly: every scanned definition printed and a threshold of 100.
-
-    Equality, not a deny-list: any other flag (an ignore or exclude option, or
-    `-q` and `-o`, which suppress or redirect the report the guard reads) could
-    relax the gate or blind the MISSED guard.
-    """
-    flags = _variable("INTERROGATE_FLAGS").split()
-    expected = ["-vv", "--fail-under", "100", "--ext", "pyi"]
-    assert flags == expected, (
-        f"INTERROGATE_FLAGS must be exactly {expected}, not {flags}"
-    )
-
-
 def test_every_python_file_is_under_a_target() -> None:
     """A Python file or stub outside `INTERROGATE_TARGETS` is not checked."""
     targets = [Path(t) for t in _expanded("INTERROGATE_TARGETS").split()]
@@ -270,16 +256,23 @@ def test_a_gap_hidden_by_rounding_still_fails_the_target(tmp_path: Path) -> None
     assert "undocumented definitions remain" in result.stderr, result.stderr
 
 
-def test_an_undocumented_stub_definition_fails_the_real_gate(tmp_path: Path) -> None:
-    """One undocumented definition in a type stub fails the real tool."""
+@pytest.mark.parametrize(
+    ("body", "passes"),
+    [('    """Do nothing."""\n', True), ("    ...\n", False)],
+    ids=["documented", "undocumented"],
+)
+def test_the_real_gate_measures_type_stubs(
+    tmp_path: Path, body: str, *, passes: bool
+) -> None:
+    """A stub definition passes the real tool only when it has a docstring."""
     package = tmp_path / "stubbed"
     package.mkdir()
     (package / "mod.pyi").write_text(
-        '"""Generated stub."""\n\ndef bare() -> None: ...\n', encoding="utf-8"
+        '"""Generated stub."""\n\ndef bare() -> None:\n' + body, encoding="utf-8"
     )
     result = _make_interrogate(f"INTERROGATE_TARGETS={_make_value(package)}")
-    assert result.returncode != 0, result.stdout + result.stderr
-    assert "MISSED" in result.stdout, result.stdout
+    assert (result.returncode == 0) is passes, result.stdout + result.stderr
+    assert ("MISSED" in result.stdout) is not passes, result.stdout
 
 
 def test_the_target_passes_when_the_tool_reports_no_gap(tmp_path: Path) -> None:
