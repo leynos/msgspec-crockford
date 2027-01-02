@@ -120,3 +120,10 @@ which fetches the build backend into its own environment, so it needs no
 CI installs `mbake` 1.4.6 with `uv tool install` before it validates the
 Makefile. The Makefile exports `PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1` to every
 recipe, so that PyO3 builds against interpreters newer than it knows.
+
+## Mutation testing
+
+`.github/workflows/mutation-testing.yml` runs mutmut daily over what changed,
+and over everything when started by hand, through the shared `shared-actions`
+workflow. It is informational: a surviving mutant points at a test gap and
+blocks nothing.
