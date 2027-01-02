@@ -313,3 +313,7 @@ build-backend = "maturin"
 manifest-path = "pycrockford_rs/Cargo.toml"
 module-name = "_pycrockford_rs_bindings"
 python-packages = ["msgspec_crockford"]
+
+[tool.mutmut]
+source_paths = ["msgspec_crockford/"]
+pytest_add_cli_args_test_selection = ["msgspec_crockford/unittests/", "pycrockford_rs/tests/"]
